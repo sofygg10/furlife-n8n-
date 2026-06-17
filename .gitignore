@@ -1,0 +1,19 @@
+.env
+*.local
+
+# n8n local data
+n8n_data/
+.n8n/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+.claude/
+
+# Screenshots / capturas
+Captura de pantalla*.png
+captura*.png
+screenshot*.png

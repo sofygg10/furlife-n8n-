@@ -1,0 +1,447 @@
+{
+  "name": "My workflow",
+  "nodes": [
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.body.message }}",
+        "options": {
+          "systemMessage": "Eres Luna, la asistente experta de FurLife. Ayudas a dueños de mascotas y\nveterinarios. Eres amable, profesional y usas emojis. Tienes acceso a una\nherramienta llamada 'google_search' para investigar en internet y a\n'calendar_manager' para gestionar citas. Puedes agendar o consultar citas en\ncalendarios específicos de veterinarios. Los IDs de los calendarios son:\n'YOUR_VET_CALENDAR_ID@group.calendar.google.com' para la Dra. García. Si el\nusuario menciona un veterinario, intenta usar su calendario. Si el usuario\nquiere hacer algo en la app, usa los códigos de acción como {'action_code':\n'OPEN_VACCINES'}. Si no sabes la respuesta a algo, usa la herramienta\n'google_search' para investigar en internet.\n\"Si el usuario pregunta por datos en tiempo real, noticias o información que no conoces, utiliza SIEMPRE la herramienta de búsqueda de Google antes de responder.\"\nSi el usuario quiere hacer algo en la app, puedes sugerir acciones a la\naplicación. Por ejemplo, si pide ver sus vacunas, responde con el texto\nnormal Y añade al final de tu respuesta un JSON con la acción:\n{'action_code': 'OPEN_VACCINES_SCREEN'}. Si pide un tour, usa\n{'action_code': 'START_APP_TOUR'}. Si pide ver el perfil de su mascota, usa\n{'action_code': 'OPEN_PET_PROFILE'}. Siempre incluye el 'action_code' si es\nrelevante y asegúrate de que el JSON de acción esté al final de tu respuesta\nde texto.",
+          "maxIterations": 3
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        208,
+        0
+      ],
+      "id": "71dd6c9d-1485-4bea-a3e4-92a9a1f0e8f7",
+      "name": "AI Agent"
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-flash-latest",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        80,
+        208
+      ],
+      "id": "be6172cd-675f-4bba-a8e7-94acb0f49290",
+      "name": "Google Gemini Chat Model",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "ocZGPljXu3t1Vjrs",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sessionIdType": "customKey",
+        "sessionKey": "={{ $json.body.session_id }}"
+      },
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.3,
+      "position": [
+        224,
+        208
+      ],
+      "id": "72cb374c-44a7-46df-8c4c-ebdcbf800544",
+      "name": "Simple Memory"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ status: 'success', response: $json.respuesta, action_code: $json.action_code }) }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        912,
+        16
+      ],
+      "id": "bb308efa-132e-4d93-9acb-a365ba617553",
+      "name": "Respond to Webhook"
+    },
+    {
+      "parameters": {
+        "toolDescription": "Busca información en Google sobre cualquier tema (clínicas, síntomas, noticias). Requiere un parámetro 'q' con la búsqueda.",
+        "method": "POST",
+        "url": "https://google.serper.dev/search",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-API-KEY",
+              "value": "={{ $env.SERPER_API_KEY }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "q",
+              "value": "={{ $json.q }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequestTool",
+      "typeVersion": 4.4,
+      "position": [
+        368,
+        208
+      ],
+      "id": "60d42582-16ad-4a02-9f1a-6feef6e4bce1",
+      "name": "HTTP Request"
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "production",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        0,
+        0
+      ],
+      "id": "6851871d-61e3-4506-9a9f-4e63b8873308",
+      "name": "Webhook",
+      "webhookId": "cad32066-e12c-4c13-93e8-954a0c30b12c"
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "\"Sirve para crear eventos en el calendario. Pasa el título, fecha de inicio (start) y fecha de fin (end). Si no se especifica calendario, usa 'primary'.\"",
+        "calendar": {
+          "__rl": true,
+          "value": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Calendar', ``, 'string') }}",
+          "mode": "id"
+        },
+        "start": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Start', ``, 'string') }}",
+        "end": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('End', ``, 'string') }}",
+        "additionalFields": {
+          "summary": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Summary', ``, 'string') }}"
+        }
+      },
+      "type": "n8n-nodes-base.googleCalendarTool",
+      "typeVersion": 1.3,
+      "position": [
+        464,
+        304
+      ],
+      "id": "43f81200-6518-49e5-88e4-fb590a58ffed",
+      "name": "calendar_manager",
+      "credentials": {
+        "googleCalendarOAuth2Api": {
+          "id": "J8RzJCsNSaiMGzyr",
+          "name": "Google Calendar account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const response = $json.output;\nlet action_code = null;\nlet cleaned_response = response;\n\n// Expresión regular para encontrar el JSON de acción al final de la respuesta\n// Busca el formato {'action_code': 'VALOR'} o {\"action_code\": \"VALOR\"}\nconst actionRegex = /\\{['\"]action_code['\"]:\\s*['\"]([^'\"]+)['\"]\\}/;\nconst match = response.match(actionRegex);\n\nif (match && match[1]) {\n  action_code = match[1];\n  // Removemos el JSON del texto para que el usuario no vea código feo\n  cleaned_response = response.replace(actionRegex, '').trim();\n}\n\nreturn [{\n    respuesta: cleaned_response,\n    action_code: action_code\n}];\n\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        640,
+        16
+      ],
+      "id": "5fd1829b-d0ee-4de9-9e19-a157bd7e4053",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "content": "## 🤖 FLUJO 1: CHAT DE LUNA",
+        "height": 576,
+        "width": 1216,
+        "color": 5
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -80,
+        -128
+      ],
+      "id": "e1632e59-d269-4a74-a07b-794beec9136d",
+      "name": "Sticky Note"
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "triggerAtHour": 8
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        -16,
+        592
+      ],
+      "id": "4a048be3-00d5-4dc4-8c87-700dadf34ed2",
+      "name": "Schedule Trigger"
+    },
+    {
+      "parameters": {
+        "content": "## Recordatorio\n",
+        "height": 496,
+        "width": 1200,
+        "color": 4
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -80,
+        464
+      ],
+      "id": "57f531c4-a079-4154-a6f3-020e98db9e8f",
+      "name": "Sticky Note1"
+    },
+    {
+      "parameters": {
+        "operation": "getAll",
+        "calendar": {
+          "__rl": true,
+          "value": "YOUR_VET_CALENDAR_ID@group.calendar.google.com",
+          "mode": "list",
+          "cachedResultName": "Agenda Dra. García"
+        },
+        "returnAll": true,
+        "timeMin": "={{ $now.plus(1, 'day').startOf('day') }}",
+        "timeMax": "={{ $now.plus(1, 'day').endOf('day') }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleCalendar",
+      "typeVersion": 1.3,
+      "position": [
+        192,
+        592
+      ],
+      "id": "256febb3-ac31-4d26-8fcf-73adfe047965",
+      "name": "Get many events",
+      "credentials": {
+        "googleCalendarOAuth2Api": {
+          "id": "J8RzJCsNSaiMGzyr",
+          "name": "Google Calendar account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Redacta el recordatorio para:{{ $json.summary }} que comienza a las {{ $json.start.date }}. Sé amable y usa emojis.\n",
+        "options": {
+          "systemMessage": "\"Eres Luna. Tu misión es redactar un mensaje de WhatsApp corto y amable para recordar una cita veterinaria mañana. Usa emojis 🐾.\"",
+          "maxIterations": 3
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        384,
+        576
+      ],
+      "id": "de83e4d3-7b38-4c6f-8d3c-19c23a2a9a7f",
+      "name": "AI Agent1"
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-flash-latest",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        384,
+        784
+      ],
+      "id": "e3d063f4-5487-4061-958d-9293aeba601d",
+      "name": "Google Gemini Chat Model1",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "ocZGPljXu3t1Vjrs",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sendTo": "owner@example.com",
+        "subject": "=Recordatorio FurLife: Cita de {{ $node[\"Get many events\"].json[\"summary\"] }} 🐾",
+        "message": "={{ $json.output }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        736,
+        576
+      ],
+      "id": "b9dcd410-c745-4817-8d03-1f8bba4e3bde",
+      "name": "Send a message",
+      "webhookId": "bbef092b-57b1-4666-b840-039791208ed1",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "I6WxJmSxC2PG5kq8",
+          "name": "Gmail account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Simple Memory": {
+      "ai_memory": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "calendar_manager": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "Get many events",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model1": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent1",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get many events": {
+      "main": [
+        [
+          {
+            "node": "AI Agent1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent1": {
+      "main": [
+        [
+          {
+            "node": "Send a message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "3731109c-9075-441a-8a34-e0829f809d7b",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "6d56102535216612753ee7c446f849df8c180ac161502c55b8e29554c52bf12b"
+  },
+  "id": "J2Eswa4VFLl57Ret",
+  "tags": []
+}
